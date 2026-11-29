@@ -1,6 +1,6 @@
-/* MY WARDROBE V3 | offline-first installation and reliable fallback. */
+/* MY WARDROBE V3.1 | offline-first installation and reliable fallback. */
 'use strict';
-const CACHE_NAME = 'my-wardrobe-v3-20261029-r1';
+const CACHE_NAME = 'my-wardrobe-v3-20261129-r2';
 const APP_FILES = [
   './',
   './index.html',
@@ -14,9 +14,9 @@ const APP_FILES = [
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE_NAME);
-    // All the HTML, JavaScript, CSS and 97 pictures are inside index.html.
+    // All the HTML, JavaScript, CSS and 103 pictures are inside index.html.
     // Install must fail rather than activate with an incomplete offline shell.
-    await cache.addAll(APP_FILES);
+    await cache.addAll(APP_FILES.map(path => new Request(new URL(path, self.registration.scope), {cache: "reload"})));
     await self.skipWaiting();
   })());
 });
@@ -47,8 +47,11 @@ self.addEventListener('fetch', (event) => {
       try {
         // Online users get current HTML; cache always provides the offline fallback.
         const fresh = await fetch(req);
-        if (fresh.ok) await cache.put('./index.html', fresh.clone());
-        return fresh;
+        if (fresh.ok) {
+          await cache.put('./index.html', fresh.clone());
+          return fresh;
+        }
+        return (await cache.match('./index.html')) || fresh;
       } catch (_) {
         return (await cache.match('./index.html')) || Response.error();
       }
